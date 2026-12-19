@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Next Favorite Movie</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <div class="container">
+    <header class="hero">
+      <div class="eyebrow">{{ total_movies }} Movies · English &amp; Indian Cinema</div>
+      <h1>Your Next Favorite <span>Movie</span></h1>
+      <p class="subtitle">
+        From Bollywood to Hollywood — find what to watch next.
+      </p>
+
+      <form method="POST" class="search-bar" id="search-form">
+        <div class="input-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M21 21l-4.35-4.35"></path>
+          </svg>
+          <input
+            id="movie-input"
+            type="text"
+            name="movie"
+            placeholder="Search any movie (e.g. 3 Idiots, Vikram, Inception)..."
+            value="{{ query }}"
+            autocomplete="off"
+            required
+          />
+          <div id="suggestions" class="suggestions"></div>
+        </div>
+
+        <select name="language" aria-label="Language filter">
+          {% for lang in languages %}
+            <option value="{{ lang }}" {% if lang == selected_lang %}selected{% endif %}>
+              {{ lang }}
+            </option>
+          {% endfor %}
+        </select>
+
+        <button type="submit">Recommend</button>
+      </form>
+
+      <div class="quick-chips">
+        <span class="chips-label">Try:</span>
+        {% for sample in ["Inception", "3 Idiots", "Vikram", "RRR", "Drishyam", "Interstellar"] %}
+          <button type="button" class="chip" data-movie="{{ sample }}">{{ sample }}</button>
+        {% endfor %}
+      </div>
+    </header>
+
+    {% if error %}
+      <div class="alert error">{{ error }}</div>
+    {% endif %}
+
+    {% if matched_info %}
+      <section class="results">
+        <div class="results-header">
+          <div>
+            <span class="results-kicker">Showing similar movies to</span>
+            <h2>
+              {{ matched_info.title }}
+              {% if matched_info.year %}<span class="year">({{ matched_info.year }})</span>{% endif %}
+              <span class="lang-pill">{{ matched_info.language }}</span>
+            </h2>
+          </div>
+          <span class="result-count">{{ recommendations|length }} picks</span>
+        </div>
+
+        <div class="grid">
+          {% for movie in recommendations %}
+            <article class="card">
+              <div class="poster-wrap">
+                {% if movie.poster_url %}
+                  <img
+                    src="{{ movie.poster_url }}"
+                    alt="{{ movie.title }}"
+                    class="poster"
+                    loading="lazy"
+                    onerror="this.parentElement.classList.add('no-poster'); this.remove();"
+                  />
+                {% else %}
+                  <div class="poster-fallback">🎬</div>
+                {% endif %}
+                <span class="floating-rating">★ {{ movie.rating }}</span>
+                <span class="floating-match">{{ movie.match }}% match</span>
+                <div class="poster-fade"></div>
+              </div>
+
+              <div class="card-body">
+                <h3>
+                  {{ movie.title }}
+                  {% if movie.year %}<span class="year">({{ movie.year }})</span>{% endif %}
+                </h3>
+                <div class="meta-row">
+                  <span class="lang-pill tiny">{{ movie.language }}</span>
+                  <span class="genres">{{ movie.genres }}</span>
+                </div>
+                <p class="overview">{{ movie.overview }}</p>
+                <a
+                  class="ott-btn"
+                  href="https://www.justwatch.com/in/search?q={{ (movie.title ~ ' ' ~ movie.year)|urlencode }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Where to Watch (OTT) →
+                </a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  </div>
+
+  <script>
+    const input = document.getElementById("movie-input");
+    const box = document.getElementById("suggestions");
+    const form = document.getElementById("search-form");
+    let timer;
+
+    function hideBox() {
+      box.innerHTML = "";
+      box.classList.remove("open");
+    }
+
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) return hideBox();
+
+      timer = setTimeout(async () => {
+        const res = await fetch(`/suggest?q=${encodeURIComponent(q)}`);
+        const items = await res.json();
+        if (!items.length) return hideBox();
+
+        box.innerHTML = items
+          .map(t => `<div class="suggestion-item">${t}</div>`)
+          .join("");
+        box.classList.add("open");
+
+        box.querySelectorAll(".suggestion-item").forEach(el => {
+          el.addEventListener("click", () => {
+            input.value = el.textContent;
+            hideBox();
+            form.submit();
+          });
+        });
+      }, 180);
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".input-wrap")) hideBox();
+    });
+
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        input.value = chip.dataset.movie;
+        form.submit();
+      });
+    });
+  </script>
+</body>
+</html>
