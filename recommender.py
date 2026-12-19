@@ -2,11 +2,15 @@ import pickle
 import numpy as np
 from sklearn.metrics.pairwise import linear_kernel
 
-# Load saved model files
-with open("models/movies.pkl", "rb") as f:
+from pathlib import Path
+
+# Use full local model if present; otherwise use compact deploy_models/ (e.g. on Render)
+MODEL_DIR = Path("models") if Path("models/movies.pkl").exists() else Path("deploy_models")
+
+with open(MODEL_DIR / "movies.pkl", "rb") as f:
     movies = pickle.load(f)
 
-with open("models/tfidf_matrix.pkl", "rb") as f:
+with open(MODEL_DIR / "tfidf_matrix.pkl", "rb") as f:
     tfidf_matrix = pickle.load(f)
 
 # Precompute lowercase titles for instant searching
